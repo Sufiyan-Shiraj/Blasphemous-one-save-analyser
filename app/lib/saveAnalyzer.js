@@ -209,18 +209,42 @@ export function analyzeSaveProgress(saveData) {
     .filter((t) => t.done)
     .reduce((acc, t) => acc + t.pct, 0);
 
-  // Penitences (12.5% each in NG+)
+  // Penitences (12.5% each in NG+) — resolve Newtonsoft $id/$ref references safely
   const penitenceNames = {
     'Framework.Penitences.PenitencePE01': 'Penitence of the Bleeding Heart',
     'Framework.Penitences.PenitencePE02': 'Penitence of Unwavering Faith',
     'Framework.Penitences.PenitencePE03': 'Penitence of True Guilt',
   };
-  const penitences = (penData.allPenitences || []).map((p) => ({
-    id: p.$type,
-    name: penitenceNames[p.$type] || p.$type,
-    completed: Boolean(p.Completed),
-    abandoned: Boolean(p.Abandoned),
-  }));
+  const penById = {};
+  if (penData.currentPenitence && typeof penData.currentPenitence === 'object' && penData.currentPenitence.$id) {
+    penById[penData.currentPenitence.$id] = penData.currentPenitence;
+  }
+  (Array.isArray(penData.allPenitences) ? penData.allPenitences : []).forEach((p) => {
+    if (p && typeof p === 'object' && p.$id) penById[p.$id] = p;
+  });
+  const resolvePenitenceObj = (entry) => {
+    if (entry && typeof entry === 'object' && entry.$ref && penById[entry.$ref]) {
+      return penById[entry.$ref];
+    }
+    return entry;
+  };
+  const resolvePenitenceLabel = (entry) => {
+    const resolved = resolvePenitenceObj(entry);
+    if (!resolved) return 'None';
+    const key = typeof resolved === 'string' ? resolved : resolved.$type;
+    if (!key) return 'None';
+    return String(penitenceNames[key] || key);
+  };
+
+  const penitences = (Array.isArray(penData.allPenitences) ? penData.allPenitences : [])
+    .map(resolvePenitenceObj)
+    .filter((p) => p && typeof p === 'object' && p.$type)
+    .map((p, idx) => ({
+      id: String(p.$type || `pen_${idx}`),
+      name: String(penitenceNames[p.$type] || p.$type),
+      completed: Boolean(p.Completed),
+      abandoned: Boolean(p.Abandoned),
+    }));
   const penitencesPct = penitences.filter((p) => p.completed).length * 12.5;
 
   // Cherubs
@@ -291,16 +315,16 @@ export function analyzeSaveProgress(saveData) {
 
   return {
     meta: {
-      percent: pm.Percent ?? computedTotalPct,
+      percent: Number(pm.Percent ?? computedTotalPct) || 0,
       computedBasePct: Number(computedBasePct.toFixed(2)),
       computedTotalPct: Number(computedTotalPct.toFixed(2)),
       playtime: formatPlaytime(pm.Time),
       isNewGamePlus: Boolean(pm.IsNewGamePlus),
-      ngPlusCycles: pm.NewGamePlusUpgrades || 0,
+      ngPlusCycles: Number(pm.NewGamePlusUpgrades || 0),
       currentZone: `${pm.CurrentDomain || ''}${pm.CurrentZone || ''}`,
-      purgeTears: Math.floor(pm.Purge || currStats.Purge || 0),
-      churchTears: alms.tears || 0,
-      activePenitence: penData.currentPenitence ? (penitenceNames[penData.currentPenitence] || penData.currentPenitence) : 'None',
+      purgeTears: Math.floor(Number(pm.Purge || currStats.Purge || 0)),
+      churchTears: Number(alms.tears || 0),
+      activePenitence: resolvePenitenceLabel(penData.currentPenitence),
     },
     equipped: {
       heart: wearSwords[0] || null,

@@ -33,8 +33,13 @@ export default function Home() {
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const content = event.target.result;
-        const decoded = atob(content);
+        const content = String(event.target.result || '').trim();
+        const bin = atob(content);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        const decoded = new TextDecoder('utf-8').decode(bytes);
         const json = JSON.parse(decoded);
         setSaveData(json, file.name);
       } catch (err) {
