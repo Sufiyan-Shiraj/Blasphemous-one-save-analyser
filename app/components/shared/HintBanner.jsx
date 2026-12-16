@@ -1,20 +1,21 @@
 "use client";
 
 import { useMemo, useState } from 'react';
-import { useSaveStore } from '../../store/saveStore';
+import { useSaveStore, useIsClient } from '../../store/saveStore';
 import { buildProgressionHints } from '../../lib/saveAnalyzer';
 import { Compass, Eye, EyeOff, ChevronDown, ChevronUp, MapPin, AlertTriangle } from 'lucide-react';
 
 export default function HintBanner({ compact = false, onJumpToCoords = null }) {
+  const isClient = useIsClient();
   const { isLoaded, saveData, spoilerMode, toggleSpoilerMode } = useSaveStore();
   const [expanded, setExpanded] = useState(!compact);
 
   const progression = useMemo(
-    () => (isLoaded && saveData ? buildProgressionHints(saveData) : null),
-    [isLoaded, saveData]
+    () => (isClient && isLoaded && saveData ? buildProgressionHints(saveData) : null),
+    [isClient, isLoaded, saveData]
   );
 
-  if (!isLoaded || !progression) return null;
+  if (!isClient || !isLoaded || !progression) return null;
 
   const isUnlocked = spoilerMode === 'unlocked';
   const { stage, primaryHint, hints } = progression;

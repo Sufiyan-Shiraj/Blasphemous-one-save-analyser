@@ -2,16 +2,18 @@
 
 import Link from 'next/link';
 import { useState, useMemo } from 'react';
-import { useSaveStore } from './store/saveStore';
+import { useSaveStore, useIsClient } from './store/saveStore';
 import { analyzeSaveProgress } from './lib/saveAnalyzer';
 import HintBanner from './components/shared/HintBanner';
 import { Upload, CheckCircle2, Trash2, BarChart3, Sword, Sparkles, Compass, Scale, ScrollText, Eye, Skull } from 'lucide-react';
 
 export default function Home() {
+  const isClient = useIsClient();
   const { setSaveData, clearSaveData, isLoaded, saveData, fileName } = useSaveStore();
+  const activeSave = isClient && isLoaded;
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const summary = useMemo(() => (isLoaded && saveData ? analyzeSaveProgress(saveData) : null), [isLoaded, saveData]);
+  const summary = useMemo(() => (activeSave && saveData ? analyzeSaveProgress(saveData) : null), [activeSave, saveData]);
 
   const hubs = [
     { title: '100% / 150% Tracker', desc: 'Audit Bosses, 38 Cherubs, Skills, Upgrades, Achievements & Missing %.', path: '/progress', Icon: Scale },
@@ -53,7 +55,7 @@ export default function Home() {
       <p className="subtitle">The Penitent One&apos;s Save Analyzer &amp; 150% Guide</p>
 
       <div className="save-analyzer-hub">
-        {!isLoaded || !summary ? (
+        {!activeSave || !summary ? (
           <div className="upload-container">
             <label className="upload-label">
               <input type="file" onChange={handleFileUpload} accept=".save" style={{ display: 'none' }} />

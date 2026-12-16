@@ -2,19 +2,21 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useSaveStore } from '../store/saveStore';
+import { useSaveStore, useIsClient } from '../store/saveStore';
 import { analyzeSaveProgress } from '../lib/saveAnalyzer';
 import HintBanner from '../components/shared/HintBanner';
 import { GAME_DATA } from '../data/gameData';
 import { CheckCircle2, XCircle, Upload } from 'lucide-react';
 
 export default function ProgressPage() {
+  const isClient = useIsClient();
   const { isLoaded, saveData, fileName, spoilerMode } = useSaveStore();
+  const activeSave = isClient && isLoaded;
   const [activeTab, setActiveTab] = useState('audit');
   const [cherubFilter, setCherubFilter] = useState('all');
-  const isHiddenMode = isLoaded && spoilerMode === 'hidden';
+  const isHiddenMode = activeSave && spoilerMode === 'hidden';
 
-  const analysis = useMemo(() => (isLoaded && saveData ? analyzeSaveProgress(saveData) : null), [isLoaded, saveData]);
+  const analysis = useMemo(() => (activeSave && saveData ? analyzeSaveProgress(saveData) : null), [activeSave, saveData]);
 
   const questItems = useMemo(
     () =>
@@ -24,7 +26,7 @@ export default function ProgressPage() {
     []
   );
 
-  if (!isLoaded || !analysis) {
+  if (!activeSave || !analysis) {
     return (
       <>
         <div className="background-overlay"></div>
