@@ -1,14 +1,13 @@
 "use client";
 
-import React from 'react';
+import React, { useRef } from 'react';
 import styles from '../../map/map.module.css';
 import { useMapStore } from '../../store/mapStore';
-import { useSaveStore } from '../../store/saveStore';
+import { useSaveStore, useIsClient } from '../../store/saveStore';
 
 const Tile = React.memo(({
   tile,
   isSelected,
-  isEditMode,
   activeFilters,
   highlightedArea,
   highlightedRoom,
@@ -20,26 +19,19 @@ const Tile = React.memo(({
   hasPendingContent,
   allContentComplete,
 }) => {
+  const pointerDownPos = useRef(null);
+
   const handlePointerDown = (e) => {
+    pointerDownPos.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerUp = (e) => {
+    const start = pointerDownPos.current;
+    pointerDownPos.current = null;
+    if (!start) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+
     const state = useMapStore.getState();
-    if (state.isEditMode) {
-      fetch('/api/logClick', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ x: tile.x, y: tile.y }),
-      }).catch(() => {});
-
-      if (state.editorTool !== 'select') {
-        if (e.shiftKey) return;
-        e.stopPropagation();
-        if (state.editorTool === 'erase') state.removeTile(tile.x, tile.y);
-        else if (state.editorTool === 'paint') state.addTile(tile.x, tile.y);
-        return;
-      }
-    }
-
-    e.stopPropagation();
-
     const roomTiles = Object.values(state.flatTiles)
       .filter((t) => t.room === tile.room)
       .map((t) => t.id);
@@ -55,14 +47,7 @@ const Tile = React.memo(({
     }
 
     state.setLastSelectedTile(tile.x, tile.y);
-  };
-
-  const handlePointerEnter = (e) => {
-    const state = useMapStore.getState();
-    if (state.isEditMode && state.isDragging && !e.shiftKey) {
-      if (state.editorTool === 'erase') state.removeTile(tile.x, tile.y);
-      else if (state.editorTool === 'paint') state.addTile(tile.x, tile.y);
-    }
+    state.setMobileSheetOpen(true);
   };
 
   const tags = tile.tags || [];
@@ -80,20 +65,19 @@ const Tile = React.memo(({
         c.type === 'upgrade')
   );
 
+  const isClient = useIsClient();
   const completion = useMapStore((s) => s.completionState[tile.id]);
-  const isSaveActive = useSaveStore((s) => s.isLoaded);
+  const rawSaveLoaded = useSaveStore((s) => s.isLoaded);
+  const isSaveActive = isClient && rawSaveLoaded;
   const spoilerMode = useSaveStore((s) => s.spoilerMode);
   const isRevealed = completion?.revealed;
   const isHiddenMode = isSaveActive && spoilerMode === 'hidden';
   const isOpaqueHiddenTile = isHiddenMode && !isRevealed;
 
-  if (!isEditMode) {
-    if (isNGPlus && !activeFilters.showNGPlus) return null;
-    if (isBoss && !activeFilters.showBosses) return null;
-
-    if (activeFilters.showOnlyRevealed && !isRevealed) return null;
-    if (activeFilters.showUntouched && isRevealed) return null;
-  }
+  if (isNGPlus && !activeFilters.showNGPlus) return null;
+  if (isBoss && !activeFilters.showBosses) return null;
+  if (activeFilters.showOnlyRevealed && !isRevealed) return null;
+  if (activeFilters.showUntouched && isRevealed) return null;
 
   const showDot =
     !isOpaqueHiddenTile &&
@@ -166,8 +150,7 @@ const Tile = React.memo(({
         transition: 'filter 0.15s ease, background-color 0.15s ease, border 0.15s ease',
       };
 
-  const handlePointerEnterEnhanced = (e) => {
-    handlePointerEnter(e);
+  const handlePointerEnterEnhanced = () => {
     const state = useMapStore.getState();
     if (!isOpaqueHiddenTile && tile.room) state.setHoveredRoom(tile.room);
   };
@@ -223,6 +206,7 @@ const Tile = React.memo(({
       className={classes}
       style={baseStyle}
       onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
       onPointerEnter={handlePointerEnterEnhanced}
       onPointerLeave={handlePointerLeave}
       onContextMenu={(e) => e.preventDefault()}

@@ -37,21 +37,11 @@ export const useMapStore = create((set) => ({
   selectedTiles: [], // array of selected tile ids
   completionState: {},
 
-  isEditMode: false,
   flatTiles: initialTiles,
-  editorAreaName: 'Albero',
-  editorRoomName: 'Room 1',
-  editorColor: '#c9a24d',
-  editorTool: 'paint',
-  isDragging: false,
-  hoverCoords: { x: 0, y: 0 },
-  showGridLines: true,
-  showBackgroundImage: true,
-  globalTileOpacity: 1.0,
   gridSize: 40,
-  bgOffsetY: -80,
   hoveredRoom: null,
   sidebarOpen: true,
+  mobileSheetOpen: false,
 
   highlightedArea: '',
   highlightedRoom: '',
@@ -77,103 +67,19 @@ export const useMapStore = create((set) => ({
       if (f === 'showUntouched' && val) nextFilters.showOnlyRevealed = false;
       return { activeFilters: nextFilters };
     }),
-  setEditMode: (v) => set({ isEditMode: v }),
-  setEditorAreaName: (n) => set({ editorAreaName: n }),
-  setEditorRoomName: (n) => set({ editorRoomName: n }),
-  setEditorColor: (c) => set({ editorColor: c }),
-  setEditorTool: (t) => set({ editorTool: t }),
-  setIsDragging: (v) => set({ isDragging: v }),
-  setHoverCoords: (coords) => set({ hoverCoords: coords }),
-  setShowGridLines: (v) => set({ showGridLines: v }),
-  setShowBackgroundImage: (v) => set({ showBackgroundImage: v }),
-  setGlobalTileOpacity: (v) => set({ globalTileOpacity: v }),
-  setGridSize: (s) => set({ gridSize: s }),
   setHoveredRoom: (r) => set({ hoveredRoom: r }),
+  setSidebarOpen: (v) => set({ sidebarOpen: v }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  setMobileSheetOpen: (v) => set({ mobileSheetOpen: v }),
 
   setHighlightedArea: (a) => set({ highlightedArea: a }),
   setHighlightedRoom: (r) => set({ highlightedRoom: r }),
 
   setSelectedTiles: (ids) => set({ selectedTiles: ids }),
-  clearSelection: () => set({ selectedTiles: [], lastSelectedTile: null }),
-  addSelectTile: (id) =>
-    set((s) => ({
-      selectedTiles: s.selectedTiles.includes(id) ? s.selectedTiles : [...s.selectedTiles, id],
-    })),
-  removeSelectTile: (id) =>
-    set((s) => ({ selectedTiles: s.selectedTiles.filter((t) => t !== id) })),
+  clearSelection: () => set({ selectedTiles: [], lastSelectedTile: null, mobileSheetOpen: false }),
 
   lastSelectedTile: null,
   setLastSelectedTile: (x, y) => set({ lastSelectedTile: { x, y } }),
-
-  selectBox: (x1, y1, x2, y2) =>
-    set((state) => {
-      const minX = Math.min(x1, x2);
-      const maxX = Math.max(x1, x2);
-      const minY = Math.min(y1, y2);
-      const maxY = Math.max(y1, y2);
-      const newSelection = new Set(state.selectedTiles);
-
-      Object.values(state.flatTiles).forEach((t) => {
-        if (t.x >= minX && t.x <= maxX && t.y >= minY && t.y <= maxY) {
-          newSelection.add(t.id);
-        }
-      });
-      return { selectedTiles: Array.from(newSelection) };
-    }),
-
-  addTile: (x, y) =>
-    set((state) => {
-      const key = `${x}_${y}`;
-      const newTile = {
-        id: `tile_${x}_${y}`,
-        local_position: { x, y },
-        x,
-        y,
-        color: state.editorColor,
-        area: state.editorAreaName,
-        room: state.editorRoomName,
-        tags: [],
-        contents: [],
-        openings: { top: null, bottom: null, left: null, right: null },
-      };
-      return { flatTiles: { ...state.flatTiles, [key]: newTile } };
-    }),
-
-  removeTile: (x, y) =>
-    set((state) => {
-      const key = `${x}_${y}`;
-      const newTiles = { ...state.flatTiles };
-      delete newTiles[key];
-      return { flatTiles: newTiles };
-    }),
-
-  updateTilesBulk: (ids, partial) =>
-    set((state) => {
-      const newTiles = { ...state.flatTiles };
-      ids.forEach((id) => {
-        const key = Object.keys(newTiles).find((k) => newTiles[k].id === id);
-        if (key) {
-          newTiles[key] = { ...newTiles[key], ...partial };
-        }
-      });
-      return { flatTiles: newTiles };
-    }),
-
-  updateTileOpenings: (id, openings) =>
-    set((state) => {
-      const newTiles = { ...state.flatTiles };
-      const key = Object.keys(newTiles).find((k) => newTiles[k].id === id);
-      if (key) {
-        newTiles[key] = { ...newTiles[key], openings: { ...newTiles[key].openings, ...openings } };
-      }
-      return { flatTiles: newTiles };
-    }),
-
-  updateCompletion: (tId, d) =>
-    set((s) => ({
-      completionState: { ...s.completionState, [tId]: { ...s.completionState[tId], ...d } },
-    })),
 
   syncWithSave: (revealedCells) =>
     set(() => {
@@ -200,6 +106,7 @@ export const useMapStore = create((set) => ({
         highlightedArea: '',
         highlightedRoom: targetTile?.room || '',
         selectedTiles: nextSelected.length ? nextSelected : targetTile ? [targetTile.id] : [],
+        mobileSheetOpen: Boolean(targetTile),
         focusTarget: { x, y, ts: Date.now() },
       };
     }),

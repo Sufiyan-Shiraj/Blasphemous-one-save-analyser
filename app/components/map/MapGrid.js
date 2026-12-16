@@ -3,75 +3,25 @@
 import { useMemo } from 'react';
 import Tile from './Tile';
 import { useMapStore } from '../../store/mapStore';
-import { useSaveStore } from '../../store/saveStore';
+import { useSaveStore, useIsClient } from '../../store/saveStore';
 import { getSaveStatusSets, isContentCompleted, analyzeSaveProgress } from '../../lib/saveAnalyzer';
 
 export default function MapGrid({ width, height }) {
   const flatTiles = useMapStore((state) => state.flatTiles);
-  const isEditMode = useMapStore((state) => state.isEditMode);
   const selectedTiles = useMapStore((state) => state.selectedTiles);
   const activeFilters = useMapStore((state) => state.activeFilters);
-  const globalTileOpacity = useMapStore((state) => state.globalTileOpacity);
   const highlightedArea = useMapStore((state) => state.highlightedArea);
   const highlightedRoom = useMapStore((state) => state.highlightedRoom);
   const gridSize = useMapStore((state) => state.gridSize);
   const completionState = useMapStore((state) => state.completionState);
-  const saveData = useSaveStore((state) => state.saveData);
+  const isClient = useIsClient();
+  const rawSaveData = useSaveStore((state) => state.saveData);
+  const saveData = isClient ? rawSaveData : null;
   const spoilerMode = useSaveStore((state) => state.spoilerMode);
   const isHiddenMode = Boolean(saveData && spoilerMode === 'hidden');
 
   const statusSets = useMemo(() => getSaveStatusSets(saveData), [saveData]);
   const saveSummary = useMemo(() => (saveData ? analyzeSaveProgress(saveData) : null), [saveData]);
-
-  const getGridCoords = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scale = rect.width / width;
-    const rawX = Math.floor((e.clientX - rect.left) / scale / gridSize);
-    const rawY = Math.floor((e.clientY - rect.top) / scale / gridSize);
-
-    // Map raw pixel grid coordinates to canonical in-game coordinates
-    return {
-      x: rawX + 2,
-      y: 65 - rawY,
-    };
-  };
-
-  const handlePointerDown = (e) => {
-    if (!isEditMode) return;
-    if (e.shiftKey) return;
-
-    const state = useMapStore.getState();
-    state.setIsDragging(true);
-
-    if (state.editorTool === 'select') {
-      state.clearSelection();
-    }
-
-    if (state.editorTool !== 'select') {
-      const { x, y } = getGridCoords(e);
-      if (state.editorTool === 'paint') state.addTile(x, y);
-      else if (state.editorTool === 'erase') state.removeTile(x, y);
-    }
-  };
-
-  const handlePointerMove = (e) => {
-    if (!isEditMode) return;
-    const { x, y } = getGridCoords(e);
-
-    const state = useMapStore.getState();
-    state.setHoverCoords({ x, y });
-
-    if (state.isDragging && !e.shiftKey) {
-      if (state.editorTool === 'paint') state.addTile(x, y);
-      else if (state.editorTool === 'erase') state.removeTile(x, y);
-    }
-  };
-
-  const handlePointerUp = () => {
-    if (isEditMode) {
-      useMapStore.getState().setIsDragging(false);
-    }
-  };
 
   const tilesList = Object.values(flatTiles);
 
@@ -83,10 +33,6 @@ export default function MapGrid({ width, height }) {
         position: 'relative',
         touchAction: 'none',
       }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
       onDragStart={(e) => e.preventDefault()}
     >
       {tilesList.map((tile) => {
@@ -121,7 +67,6 @@ export default function MapGrid({ width, height }) {
 
         const isTileVis = (t) => {
           if (!t) return false;
-          if (isEditMode) return true;
           if (t.tags?.includes('NG+') && !activeFilters.showNGPlus) return false;
           if (t.tags?.includes('BossRoom') && !activeFilters.showBosses) return false;
 
@@ -187,9 +132,7 @@ export default function MapGrid({ width, height }) {
             key={tile.id}
             tile={tile}
             isSelected={isSelected}
-            isEditMode={isEditMode}
             activeFilters={activeFilters}
-            globalTileOpacity={globalTileOpacity}
             highlightedArea={highlightedArea}
             highlightedRoom={highlightedRoom}
             gridSize={gridSize}
