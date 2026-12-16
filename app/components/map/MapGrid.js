@@ -1,32 +1,44 @@
 "use client";
 
+import { useMemo } from 'react';
 import Tile from './Tile';
 import { useMapStore } from '../../store/mapStore';
-import styles from '../../map/map.module.css';
+import { useSaveStore } from '../../store/saveStore';
+import { getSaveStatusSets, isContentCompleted, analyzeSaveProgress } from '../../lib/saveAnalyzer';
 
 export default function MapGrid({ width, height }) {
-  // Use isolated selectors to prevent re-rendering MapGrid continuously on hover
-  const flatTiles = useMapStore(state => state.flatTiles);
-  const isEditMode = useMapStore(state => state.isEditMode);
-  const showGridLines = useMapStore(state => state.showGridLines);
-  const selectedTiles = useMapStore(state => state.selectedTiles);
-  const activeFilters = useMapStore(state => state.activeFilters);
-  const globalTileOpacity = useMapStore(state => state.globalTileOpacity);
-  const highlightedArea = useMapStore(state => state.highlightedArea);
-  const highlightedRoom = useMapStore(state => state.highlightedRoom);
-  const gridSize = useMapStore(state => state.gridSize);
+  const flatTiles = useMapStore((state) => state.flatTiles);
+  const isEditMode = useMapStore((state) => state.isEditMode);
+  const selectedTiles = useMapStore((state) => state.selectedTiles);
+  const activeFilters = useMapStore((state) => state.activeFilters);
+  const globalTileOpacity = useMapStore((state) => state.globalTileOpacity);
+  const highlightedArea = useMapStore((state) => state.highlightedArea);
+  const highlightedRoom = useMapStore((state) => state.highlightedRoom);
+  const gridSize = useMapStore((state) => state.gridSize);
+  const completionState = useMapStore((state) => state.completionState);
+  const saveData = useSaveStore((state) => state.saveData);
+  const spoilerMode = useSaveStore((state) => state.spoilerMode);
+  const isHiddenMode = Boolean(saveData && spoilerMode === 'hidden');
+
+  const statusSets = useMemo(() => getSaveStatusSets(saveData), [saveData]);
+  const saveSummary = useMemo(() => (saveData ? analyzeSaveProgress(saveData) : null), [saveData]);
 
   const getGridCoords = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const scale = rect.width / width;
-    const x = Math.floor(((e.clientX - rect.left) / scale) / gridSize);
-    const y = Math.floor(((e.clientY - rect.top) / scale) / gridSize);
-    return { x, y };
+    const rawX = Math.floor((e.clientX - rect.left) / scale / gridSize);
+    const rawY = Math.floor((e.clientY - rect.top) / scale / gridSize);
+
+    // Map raw pixel grid coordinates to canonical in-game coordinates
+    return {
+      x: rawX + 2,
+      y: 65 - rawY,
+    };
   };
 
   const handlePointerDown = (e) => {
     if (!isEditMode) return;
-    if (e.shiftKey) return; // Delegate to pan library
+    if (e.shiftKey) return;
 
     const state = useMapStore.getState();
     state.setIsDragging(true);
@@ -77,10 +89,10 @@ export default function MapGrid({ width, height }) {
       onPointerLeave={handlePointerUp}
       onDragStart={(e) => e.preventDefault()}
     >
-      {tilesList.map(tile => {
+      {tilesList.map((tile) => {
         const getNeighbor = (dx, dy) => flatTiles[`${tile.x + dx}_${tile.y + dy}`];
 
-        const processEdge = (dirName, neighbor, oppDirName) => {
+        const processEdge = (dirIdx, dirName, neighbor, oppDirIdx, oppDirName) => {
           const manual = tile.openings?.[dirName];
           const neighborManual = neighbor ? neighbor.openings?.[oppDirName] : null;
 
@@ -89,21 +101,34 @@ export default function MapGrid({ width, height }) {
             return 'open';
           }
           if (manual === false || neighborManual === false) return 'wall';
-          if (!neighbor) return 'wall';
+
+          if (isHiddenMode && !completionState[tile.id]?.revealed) return 'none';
+
+          const hasDoor = Boolean(tile.doors?.[dirIdx]) || Boolean(neighbor?.doors?.[oppDirIdx]);
+          if (hasDoor) return 'door';
+
+          const hasWall = Boolean(tile.walls?.[dirIdx]) || Boolean(neighbor?.walls?.[oppDirIdx]);
+          if (hasWall || !neighbor) return 'wall';
           if (neighbor.room === tile.room) return 'open';
           return 'wall';
         };
 
-        const topNeighbor = getNeighbor(0, -1);
-        const bottomNeighbor = getNeighbor(0, 1);
+        // Neighbor offsets for inverted Y axis (in-game Y increases upwards)
+        const topNeighbor = getNeighbor(0, 1);
+        const bottomNeighbor = getNeighbor(0, -1);
         const leftNeighbor = getNeighbor(-1, 0);
         const rightNeighbor = getNeighbor(1, 0);
 
         const isTileVis = (t) => {
           if (!t) return false;
           if (isEditMode) return true;
-          if (t.tags.includes('NG+') && !activeFilters.showNGPlus) return false;
-          if (t.tags.includes('BossRoom') && !activeFilters.showBosses) return false;
+          if (t.tags?.includes('NG+') && !activeFilters.showNGPlus) return false;
+          if (t.tags?.includes('BossRoom') && !activeFilters.showBosses) return false;
+
+          const isRevealed = completionState[t.id]?.revealed;
+          if (activeFilters.showOnlyRevealed && !isRevealed) return false;
+          if (activeFilters.showUntouched && isRevealed) return false;
+
           return true;
         };
 
@@ -125,12 +150,37 @@ export default function MapGrid({ width, height }) {
           return preferT1;
         };
 
-        const topState = ownsEdge(tile, topNeighbor, false) ? processEdge('top', topNeighbor, 'bottom') : 'none';
-        const bottomState = ownsEdge(tile, bottomNeighbor, true) ? processEdge('bottom', bottomNeighbor, 'top') : 'none';
-        const leftState = ownsEdge(tile, leftNeighbor, false) ? processEdge('left', leftNeighbor, 'right') : 'none';
-        const rightState = ownsEdge(tile, rightNeighbor, true) ? processEdge('right', rightNeighbor, 'left') : 'none';
+        const topState = ownsEdge(tile, topNeighbor, false)
+          ? processEdge(0, 'top', topNeighbor, 1, 'bottom')
+          : 'none';
+        const bottomState = ownsEdge(tile, bottomNeighbor, true)
+          ? processEdge(1, 'bottom', bottomNeighbor, 0, 'top')
+          : 'none';
+        const leftState = ownsEdge(tile, leftNeighbor, false)
+          ? processEdge(2, 'left', leftNeighbor, 3, 'right')
+          : 'none';
+        const rightState = ownsEdge(tile, rightNeighbor, true)
+          ? processEdge(3, 'right', rightNeighbor, 2, 'left')
+          : 'none';
 
         const isSelected = selectedTiles.includes(tile.id);
+
+        // Compute content completion badge when save is loaded
+        let hasPendingContent = false;
+        let allContentComplete = false;
+        const trackedStates = [];
+        if (statusSets && tile.contents?.length) {
+          tile.contents.forEach((c) => {
+            const st = isContentCompleted(c, statusSets, saveSummary);
+            if (st !== null) {
+              trackedStates.push(st);
+            }
+          });
+          if (trackedStates.length > 0) {
+            hasPendingContent = trackedStates.some((v) => v === false);
+            allContentComplete = trackedStates.every((v) => v === true);
+          }
+        }
 
         return (
           <Tile
@@ -147,6 +197,8 @@ export default function MapGrid({ width, height }) {
             bottomState={bottomState}
             leftState={leftState}
             rightState={rightState}
+            hasPendingContent={hasPendingContent}
+            allContentComplete={allContentComplete}
           />
         );
       })}

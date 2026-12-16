@@ -1,16 +1,17 @@
 .container {
   display: flex;
-  height: 100vh;
+  height: calc(100vh - 64px);
   width: 100vw;
-  background-color: #0a0808; /* Very dark brownish-black */
-  color: #e0d8c8; /* Bone white / parchment */
-  font-family: 'Crimson Text', 'Garamond', 'Georgia', serif;
+  background-color: #070506;
+  color: #e6dac3;
+  font-family: 'EB Garamond', 'Palatino Linotype', Georgia, serif;
   overflow: hidden;
 }
 
 .mapViewport {
   flex-grow: 1;
   position: relative;
+  background: radial-gradient(circle at center, #110b0b 0%, #050404 100%);
 }
 
 .mapCanvas {
@@ -25,46 +26,47 @@
   width: 400px;
   min-width: 400px;
   flex-shrink: 0;
-  background-color: #140f0d; /* Dark stone/wood */
-  border-left: 1px solid rgba(138, 109, 59, 0.4); /* Tarnished gold */
-  padding: 24px;
+  background: linear-gradient(180deg, #130d0c 0%, #0d0908 100%);
+  border-right: 1px solid rgba(201, 162, 77, 0.35);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.9);
+  gap: 14px;
+  box-shadow: 10px 0 32px rgba(0, 0, 0, 0.92), inset -1px 0 0 rgba(201, 162, 77, 0.12);
   z-index: 10;
   overflow-y: auto;
 }
 
 .title {
-  color: #d4af37; /* Gold */
-  font-family: 'Cinzel', 'Trajan Pro', 'Georgia', serif;
-  font-size: 1.5rem;
-  font-weight: bold;
+  color: #c9a24d;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 700;
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 3px;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
-  padding-bottom: 12px;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  border-bottom: 1px solid rgba(201, 162, 77, 0.28);
+  padding-bottom: 10px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
 
 .panel {
-  background: rgba(10, 8, 8, 0.6); /* Darker inset */
-  border-radius: 4px; /* Less rounded, more gothic */
-  padding: 16px;
-  border: 1px solid rgba(138, 109, 59, 0.2); /* Faint gold border */
-  box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+  background: rgba(12, 8, 8, 0.78);
+  border-radius: 3px;
+  padding: 13px 14px;
+  border: 1px solid rgba(125, 98, 53, 0.35);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65);
 }
 
 .panelTitle {
-  font-size: 0.95rem;
-  color: #c5a059; /* Muted gold */
-  font-weight: bold;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.82rem;
+  color: #c9a24d;
+  font-weight: 600;
   text-transform: uppercase;
-  margin-bottom: 14px;
-  letter-spacing: 2px;
-  border-bottom: 1px solid rgba(138, 109, 59, 0.1);
+  margin-bottom: 10px;
+  letter-spacing: 1.6px;
+  border-bottom: 1px solid rgba(125, 98, 53, 0.22);
   padding-bottom: 6px;
 }
 
@@ -80,10 +82,11 @@
   height: 40px;
   box-sizing: border-box;
   cursor: pointer;
-  transition: filter 0.2s ease;
+  transition: filter 0.18s ease;
   display: flex;
   align-items: center;
   justify-content: center;
+  image-rendering: pixelated;
 }
 
 .tile:hover {
@@ -91,183 +94,165 @@
 }
 
 .tileSelected {
-  background-color: rgba(139, 0, 0, 0.4); /* Blood red */
+  background-color: rgba(124, 19, 19, 0.42);
   z-index: 10;
 }
 
 .tagIndicator {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: #fff;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #e8be5a;
   position: absolute;
   top: 4px;
   right: 4px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.shrineIndicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  border: 1px solid rgba(10, 7, 7, 0.9);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  z-index: 4;
 }
 
 /* Tile Modifiers */
 .bossRoom {
-  background-color: rgba(183, 28, 28, 0.2); /* Deeper crimson */
-}
-
-.bossRoom .tagIndicator {
-  background: #b71c1c;
-  box-shadow: 0 0 5px #b71c1c;
+  background-color: rgba(124, 19, 19, 0.18);
 }
 
 .collectible {
-  background-color: rgba(212, 175, 55, 0.15); /* Gold tint */
-}
-
-.collectible .tagIndicator {
-  background: #d4af37;
-  box-shadow: 0 0 5px #d4af37;
+  background-color: rgba(201, 162, 77, 0.1);
 }
 
 .hidden {
-  opacity: 0.5;
-  border-style: dashed;
+  box-shadow: inset 0 0 0 1px rgba(201, 162, 77, 0.35);
 }
 
-/* Layered Wall Engine */
+/* Game-Accurate Crisp Wall & Doorway Borders */
 .wallTop,
 .wallBottom {
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
-  background: #c5c6c7;
+  height: 2px;
+  background: rgba(230, 218, 195, 0.58);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 
-.wallTop {
-  top: -2px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
-  border-top: 1px solid rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.4);
-}
-
-.wallBottom {
-  bottom: -2px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
-  border-top: 1px solid rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.4);
-}
+.wallTop { top: -1px; }
+.wallBottom { bottom: -1px; }
 
 .wallLeft,
 .wallRight {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 4px;
-  background: #c5c6c7;
+  width: 2px;
+  background: rgba(230, 218, 195, 0.58);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 
-.wallLeft {
-  left: -2px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
-  border-left: 1px solid rgba(0, 0, 0, 0.4);
-  border-right: 1px solid rgba(0, 0, 0, 0.4);
-}
+.wallLeft { left: -1px; }
+.wallRight { right: -1px; }
 
-.wallRight {
-  right: -2px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
-  border-left: 1px solid rgba(0, 0, 0, 0.4);
-  border-right: 1px solid rgba(0, 0, 0, 0.4);
-}
-
-/* Layered Half-Open Doors */
+/* Doorways with open sacred portal gap */
 .doorTop,
 .doorBottom {
   position: absolute;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(201, 162, 77, 0.85) 0%, rgba(201, 162, 77, 0.85) 28%, transparent 28%, transparent 72%, rgba(201, 162, 77, 0.85) 72%, rgba(201, 162, 77, 0.85) 100%);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 
-.doorTop {
-  top: -2px;
-  background: linear-gradient(90deg, #c5c6c7 0%, #c5c6c7 25%, transparent 25%, transparent 75%, #c5c6c7 75%, #c5c6c7 100%);
-  border-top: 1px solid rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.4);
-  border-image: linear-gradient(90deg, rgba(0, 0, 0, 0.4) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.4) 75%) 1;
-}
-
-.doorBottom {
-  bottom: -2px;
-  background: linear-gradient(90deg, #c5c6c7 0%, #c5c6c7 25%, transparent 25%, transparent 75%, #c5c6c7 75%, #c5c6c7 100%);
-  border-top: 1px solid rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.4);
-  border-image: linear-gradient(90deg, rgba(0, 0, 0, 0.4) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.4) 75%) 1;
-}
+.doorTop { top: -1px; }
+.doorBottom { bottom: -1px; }
 
 .doorLeft,
 .doorRight {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(201, 162, 77, 0.85) 0%, rgba(201, 162, 77, 0.85) 28%, transparent 28%, transparent 72%, rgba(201, 162, 77, 0.85) 72%, rgba(201, 162, 77, 0.85) 100%);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 
-.doorLeft {
-  left: -2px;
-  background: linear-gradient(180deg, #c5c6c7 0%, #c5c6c7 25%, transparent 25%, transparent 75%, #c5c6c7 75%, #c5c6c7 100%);
-  border-left: 1px solid rgba(0, 0, 0, 0.4);
-  border-right: 1px solid rgba(0, 0, 0, 0.4);
-  border-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.4) 75%) 1;
-}
-
-.doorRight {
-  right: -2px;
-  background: linear-gradient(180deg, #c5c6c7 0%, #c5c6c7 25%, transparent 25%, transparent 75%, #c5c6c7 75%, #c5c6c7 100%);
-  border-left: 1px solid rgba(0, 0, 0, 0.4);
-  border-right: 1px solid rgba(0, 0, 0, 0.4);
-  border-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.4) 75%) 1;
-}
+.doorLeft { left: -1px; }
+.doorRight { right: -1px; }
 
 /* UI Elements */
 .button {
-  background: rgba(138, 109, 59, 0.1); /* Dark gold tint */
-  border: 1px solid #8a6d3b; /* Gold border */
-  color: #d4af37; /* Bright gold text */
-  padding: 8px 16px;
-  border-radius: 2px; /* Sharper corners */
+  background: rgba(125, 98, 53, 0.14);
+  border: 1px solid #7d6235;
+  color: #c9a24d;
+  padding: 8px 14px;
+  border-radius: 2px;
   cursor: pointer;
-  font-weight: bold;
-  font-family: inherit;
-  letter-spacing: 1px;
+  font-weight: 600;
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.9px;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   gap: 8px;
   text-transform: uppercase;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
 
 .button:hover {
-  background: rgba(139, 0, 0, 0.4); /* Blood red hover */
-  border-color: #b71c1c;
-  color: #e0d8c8;
-  box-shadow: 0 0 10px rgba(183, 28, 28, 0.4);
+  background: rgba(124, 19, 19, 0.45);
+  border-color: #a11d1d;
+  color: #e6dac3;
+  box-shadow: 0 0 12px rgba(124, 19, 19, 0.45);
 }
 
 .filterToggle {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
-  font-size: 0.9rem;
+  margin-bottom: 7px;
+  font-size: 0.92rem;
+  color: #d6c8ae;
   cursor: pointer;
 }
 
 .filterToggle input {
   cursor: pointer;
+  accent-color: #a11d1d;
+}
+
+.legendGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  font-size: 0.78rem;
+  color: #b8aa92;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legendSwatch {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 1px;
 }

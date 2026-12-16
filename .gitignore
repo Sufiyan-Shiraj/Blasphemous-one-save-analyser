@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local saves & extracted scratch assets
+*.save
+savegame_*.json
+scratch/
+__pycache__/

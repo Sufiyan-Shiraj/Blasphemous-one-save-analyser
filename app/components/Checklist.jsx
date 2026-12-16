@@ -1,22 +1,26 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo, useSyncExternalStore } from 'react';
 import { BEADS_LIST, ROSARY_DATA } from '../data/rosary';
+
+const emptySubscribe = () => () => {};
 
 export default function Checklist() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeTags, setActiveTags] = useState(new Set());
   const [logicMode, setLogicMode] = useState('AND');
-  const [checkedBeads, setCheckedBeads] = useState({});
+  const [checkedBeads, setCheckedBeads] = useState(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const saved = localStorage.getItem('blasphemous_beads');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [openPanels, setOpenPanels] = useState(new Set());
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-    const saved = localStorage.getItem('blasphemous_beads');
-    if (saved) setCheckedBeads(JSON.parse(saved));
-  }, []);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const toggleCheck = (name) => {
     const newChecked = { ...checkedBeads, [name]: !checkedBeads[name] };
