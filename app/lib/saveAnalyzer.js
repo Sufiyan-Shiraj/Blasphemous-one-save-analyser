@@ -1,4 +1,24 @@
 import { GAME_DATA } from '../data/gameData.js';
+import {
+  ALMS_TIERS,
+  NPC_QUESTLINES,
+  ITEM_MANUAL_KEY,
+  FLAG_MANUAL_KEY,
+  CHERUB_MANUAL_KEY,
+  TP_MANUAL_KEY,
+  SKILL_MANUAL_KEY,
+  QUEST_STEP_MANUAL_KEY,
+  QUEST_ITEM_MANUAL_KEY,
+  ACH_MANUAL_KEY,
+  PEN_MANUAL_KEY,
+  BONE_CLAIMED_MANUAL_KEY,
+  UPG_MANUAL_KEY,
+} from '../data/worldCatalog.js';
+import { BEADS_LIST } from '../data/rosary.js';
+import { PRAYERS_LIST } from '../data/prayers.js';
+import { RELICS_LIST } from '../data/relics.js';
+import { BONES_LIST } from '../data/bones.js';
+import { HEARTS_LIST } from '../data/hearts.js';
 
 const EVOLVED_EQUIV = {
   RB17: ['RB17', 'RB18', 'RB19'],
@@ -83,13 +103,13 @@ export function isContentCompleted(content, statusSets, summary = null) {
       if (content.id === 'QI57' && statusSets.trueFlags.has('GEMINO_OFFERING_DONE')) return true;
       if (content.id === 'QI68' && (statusSets.ownedItems.has('PR04') || statusSets.trueFlags.has('D02Z01S01_CAVEEXIT'))) return true;
       if ((content.id === 'QI10' || content.id === 'QI12') && (statusSets.ownedItems.has('QI13') || statusSets.ownedItems.has('QI14') || statusSets.trueFlags.has('ALTASGRACIAS_FIRST_OFFERING'))) return true;
-      if ((content.id === 'QI13' || content.id === 'QI14') && (statusSets.ownedItems.has('RB06') || statusSets.ownedItems.has('RE10') || statusSets.trueFlags.has('ALTASGRACIAS_EGG_OFFERED') || statusSets.trueFlags.has('ALTASGRACIAS_LAST_REWARD'))) return true;
-      if (content.id === 'QI66' && (statusSets.ownedItems.has('RE04') || statusSets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
-      if (content.id === 'QI67' && (statusSets.ownedItems.has('RE02') || statusSets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
+      if ((content.id === 'QI13' || content.id === 'QI14') && (statusSets.ownedItems.has('RB06') || statusSets.ownedItems.has('RE10') || statusSets.trueFlags.has('ALTASGRACIAS_EGG_BROKEN') || statusSets.trueFlags.has('ALTASGRACIAS_EGG_OFFERED') || statusSets.trueFlags.has('ALTASGRACIAS_LAST_REWARD'))) return true;
+      if (content.id === 'QI66' && (statusSets.ownedItems.has('RE04') || statusSets.trueFlags.has('LOTL_3OFFERING_DONE') || statusSets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
+      if (content.id === 'QI67' && (statusSets.ownedItems.has('RE02') || statusSets.trueFlags.has('LOTL_3OFFERING_DONE') || statusSets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
       if ((content.id === 'QI19' || content.id === 'QI20' || content.id === 'QI37' || content.id === 'QI63' || content.id === 'QI64' || content.id === 'QI65') && (statusSets.trueFlags.has(`TIRSO_${content.id}_DELIVERED`) || statusSets.trueFlags.has('TIRSO_LASTREWARD_DONE'))) return true;
       if (content.id === 'QI56' && statusSets.trueFlags.has('TIRSO_LASTREWARD_DONE')) return true;
       if ((content.id === 'QI06' || content.id === 'QI07' || content.id === 'QI08') && (statusSets.ownedItems.has('PR03') || statusSets.trueFlags.has('LVDOVICO_QUEST_DONE'))) return true;
-      if (content.id === 'QI01' && (statusSets.ownedItems.has('PR11') || statusSets.trueFlags.has('CLEOFAS_QUEST_FINISHED'))) return true;
+      if (content.id === 'QI01' && (statusSets.ownedItems.has('PR11') || statusSets.trueFlags.has('LVDOVICO_CLEOFAS_DONE') || statusSets.trueFlags.has('CLEOFAS_REMEMBER') || statusSets.trueFlags.has('CLEOFAS_QUEST_FINISHED'))) return true;
       if (content.id === 'QI02' && (statusSets.trueFlags.has('D06Z01S03_COMBATCOMPLETED') || statusSets.trueFlags.has('ELEVATOR_FULL_UNLOCKED'))) return true;
       if (content.id === 'QI03' && (statusSets.trueFlags.has('D06Z01S06A_COMBATCOMPLETED') || statusSets.trueFlags.has('ELEVATOR_FULL_UNLOCKED'))) return true;
       if (content.id === 'QI04' && (statusSets.trueFlags.has('D06Z01S21_COMBATCOMPLETED') || statusSets.trueFlags.has('ELEVATOR_FULL_UNLOCKED'))) return true;
@@ -107,7 +127,9 @@ export function isContentCompleted(content, statusSets, summary = null) {
     case 'boss':
       return content.flag ? statusSets.trueFlags.has(content.flag) : null;
     case 'confessor':
-      return content.flag ? statusSets.trueFlags.has(content.flag) : null;
+      return content.flag
+        ? statusSets.trueFlags.has(content.flag) || statusSets.trueFlags.has(`${content.flag}_ARENACOMPLETED`)
+        : null;
     case 'upgrade':
       if (content.subtype === 'Fervour' && content.flag) {
         return statusSets.trueFlags.has(content.flag);
@@ -280,6 +302,87 @@ export function analyzeSaveProgress(saveData) {
     };
   });
 
+  // Quest item 3-state ('delivered' | 'held' | 'missing') & Ossuary bones claimed ('CLAIMED_COxx')
+  const boneDeliverySet = new Set();
+  for (let i = 1; i <= 44; i += 1) {
+    const id = `CO${String(i).padStart(2, '0')}`;
+    if (sets.trueFlags.has(`CLAIMED_${id}`)) boneDeliverySet.add(id);
+  }
+
+  const isQiDelivered = (id) => {
+    if (sets.trueFlags.has(`${id}_USED`)) return true;
+    if (sets.trueFlags.has(`TIRSO_${id}_DELIVERED`) || sets.trueFlags.has('TIRSO_LASTREWARD_DONE')) return true;
+    if ((id === 'QI57' || id === 'QI59') && sets.trueFlags.has('GEMINO_OFFERING_DONE')) return true;
+    if ((id === 'QI06' || id === 'QI07' || id === 'QI08') && sets.trueFlags.has('LVDOVICO_QUEST_DONE')) return true;
+    if (id === 'QI01' && (sets.trueFlags.has('LVDOVICO_CLEOFAS_DONE') || sets.trueFlags.has('CLEOFAS_REMEMBER') || sets.trueFlags.has('CLEOFAS_QUEST_FINISHED') || sets.ownedItems.has('PR11'))) return true;
+    if ((id === 'QI10' || id === 'QI11' || id === 'QI12') && (sets.trueFlags.has('ALTASGRACIAS_FIRST_OFFERING') || sets.trueFlags.has('ALTASGRACIAS_LAST_REWARD') || sets.trueFlags.has(`ALTASGRACIAS_ALTAR${id === 'QI12' ? 1 : id === 'QI11' ? 2 : 3}_${id}`))) return true;
+    if ((id === 'QI13' || id === 'QI14') && (sets.trueFlags.has('ALTASGRACIAS_EGG_BROKEN') || sets.trueFlags.has('ALTASGRACIAS_EGG_OFFERED') || sets.trueFlags.has('ALTASGRACIAS_LAST_REWARD') || sets.ownedItems.has('RE10'))) return true;
+    if (id === 'QI66' && (sets.ownedItems.has('RE04') || sets.trueFlags.has('LOTL_3OFFERING_DONE') || sets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
+    if (id === 'QI67' && (sets.ownedItems.has('RE02') || sets.trueFlags.has('LOTL_3OFFERING_DONE') || sets.trueFlags.has('LOTL_ALLOFFERINGS'))) return true;
+    if (id === 'QI54' && sets.trueFlags.has('REDENTO_QI54_USED')) return true;
+    if (id === 'QI56' && (beadSlotsBonus >= 6 || sets.trueFlags.has('TIRSO_LASTREWARD_DONE'))) return true;
+    if ((id === 'QI101' || id === 'QI102' || id === 'QI103' || id === 'QI104' || id === 'QI105') && (flaskUpgrades >= 5 || sets.trueFlags.has('NACIMIENTO_OFFERING_ALL'))) return true;
+    if (id === 'QI201' && (sets.trueFlags.has('ABNEGATION_RIGHT_EYE') || sets.trueFlags.has('ABNEGATION_EYES_RETRIEVED'))) return true;
+    if (id === 'QI202' && (sets.trueFlags.has('ABNEGATION_LEFT_EYE') || sets.trueFlags.has('ABNEGATION_EYES_RETRIEVED'))) return true;
+    if (id === 'QI203' && sets.trueFlags.has('ESDRAS_CHAPEL')) return true;
+    if (id === 'QI204' && sets.trueFlags.has('CRISANTA_LIBERATED')) return true;
+    if ((id === 'QI02' || id === 'QI03' || id === 'QI04' || id === 'QI60' || id === 'QI61' || id === 'QI62') && sets.trueFlags.has('ELEVATOR_FULL_UNLOCKED')) return true;
+    return false;
+  };
+
+  const questItemStates = {};
+  Object.keys(GAME_DATA.itemsById).forEach((id) => {
+    if (!id.startsWith('QI')) return;
+    if (isQiDelivered(id)) questItemStates[id] = 'delivered';
+    else if (sets.ownedItems.has(id)) questItemStates[id] = 'held';
+    else questItemStates[id] = 'missing';
+  });
+
+  const cherubsRescuedCount = cherubChecks.filter((c) => c.rescued).length;
+  const churchTearsVal = Number(alms.tears || 0);
+
+  const evalStepCheck = (chk) => {
+    if (!chk) return false;
+    if (chk.flag && sets.trueFlags.has(chk.flag)) return true;
+    if (chk.anyFlag && chk.anyFlag.some((f) => sets.trueFlags.has(f))) return true;
+    if (chk.allFlags && chk.allFlags.every((f) => sets.trueFlags.has(f))) return true;
+    if (chk.anyOwn && chk.anyOwn.some((id) => isItemOwnedOrEvolved(id, sets.ownedItems))) return true;
+    if (chk.statMin && Number(stats[chk.statMin.key] || 0) >= chk.statMin.value) return true;
+    if (chk.cherubMin && cherubsRescuedCount >= chk.cherubMin) return true;
+    if (chk.almsMin && churchTearsVal >= chk.almsMin) return true;
+    return false;
+  };
+
+  const questChecks = NPC_QUESTLINES.map((q) => {
+    const steps = q.steps.map((st) => ({
+      ...st,
+      done: evalStepCheck(st.check),
+    }));
+    const doneCount = steps.filter((s) => s.done).length;
+    const locked = Boolean(q.lockFlag && sets.trueFlags.has(q.lockFlag) && doneCount < steps.length);
+    const status =
+      doneCount === steps.length
+        ? 'completed'
+        : locked
+          ? 'locked'
+          : doneCount > 0
+            ? 'in-progress'
+            : 'not-started';
+    return {
+      ...q,
+      steps,
+      doneCount,
+      totalCount: steps.length,
+      locked,
+      status,
+    };
+  });
+
+  const almsMilestones = ALMS_TIERS.map((tier) => ({
+    ...tier,
+    unlocked: churchTearsVal >= tier.tears,
+  }));
+
   // Equipped Loadout
   const wearSwords = (inv.wearSwords || []).filter(Boolean).map(resolveItemDetails);
   const wearPrayers = (inv.wearPrayers || []).filter(Boolean).map(resolveItemDetails);
@@ -300,10 +403,10 @@ export function analyzeSaveProgress(saveData) {
   }
   flagChecks
     .filter((f) => !f.done && f.category !== 'Amanecida (NG+)')
-    .forEach((f) => missingFor100.push({ label: `${f.category}: ${f.label}`, missingPct: f.pct }));
+    .forEach((f) => missingFor100.push({ id: f.id, label: `${f.category}: ${f.label}`, missingPct: f.pct }));
   tpChecks
     .filter((t) => !t.done && t.pct > 0)
-    .forEach((t) => missingFor100.push({ label: `Teleport Shrine: ${t.name}`, missingPct: t.pct }));
+    .forEach((t) => missingFor100.push({ id: t.id, label: `Teleport Shrine: ${t.name}`, missingPct: t.pct }));
   if (lifeUpgrades < 6) missingFor100.push({ label: `Life Upgrades (${lifeUpgrades}/6)`, missingPct: (6 - lifeUpgrades) * 0.5 });
   if (fervourUpgrades < 6) missingFor100.push({ label: `Fervour Upgrades (${fervourUpgrades}/6)`, missingPct: (6 - fervourUpgrades) * 0.5 });
   if (meaCulpaLevel < 7) missingFor100.push({ label: `Mea Culpa Level (${meaCulpaLevel}/7)`, missingPct: (7 - meaCulpaLevel) * 0.5 });
@@ -343,6 +446,7 @@ export function analyzeSaveProgress(saveData) {
       prayersOwned: (inv.ownPrayers || []).length,
       relicsOwned: (inv.ownRellics || []).length,
       bonesOwned: ownedBonesCount,
+      bonesClaimed: boneDeliverySet.size,
       heartsOwned: (inv.ownSwords || []).length,
       questsOwned: (inv.ownQuestItems || []).length,
       cherubsRescued: cherubChecks.filter((c) => c.rescued).length,
@@ -374,8 +478,229 @@ export function analyzeSaveProgress(saveData) {
     cherubChecks,
     skillChecks,
     achievementChecks,
+    questChecks,
+    almsMilestones,
+    boneDeliverySet,
+    questItemStates,
     missingFor100,
     ownedItemsSet: sets.ownedItems,
+  };
+}
+
+export function extractManualKeysFromSave(saveData) {
+  const analysis = analyzeSaveProgress(saveData);
+  const sets = getSaveStatusSets(saveData);
+  if (!analysis || !sets) return [];
+  const keys = [];
+
+  [BEADS_LIST, PRAYERS_LIST, RELICS_LIST, BONES_LIST, HEARTS_LIST].forEach((list) => {
+    list.forEach((item) => {
+      const candidates = item.aliasIds || [item.id];
+      if (candidates.some((cid) => sets.ownedItems.has(cid))) {
+        keys.push(ITEM_MANUAL_KEY(item.id));
+      }
+    });
+  });
+
+  analysis.boneDeliverySet.forEach((id) => keys.push(BONE_CLAIMED_MANUAL_KEY(id)));
+  Object.entries(analysis.questItemStates).forEach(([id, state]) => {
+    if (state !== 'missing') keys.push(QUEST_ITEM_MANUAL_KEY(id));
+  });
+  analysis.flagChecks.forEach((f) => { if (f.done) keys.push(FLAG_MANUAL_KEY(f.id)); });
+  analysis.cherubChecks.forEach((c) => { if (c.rescued) keys.push(CHERUB_MANUAL_KEY(c.id)); });
+  analysis.tpChecks.forEach((t) => { if (t.done) keys.push(TP_MANUAL_KEY(t.id)); });
+  analysis.skillChecks.forEach((s) => { if (s.unlocked) keys.push(SKILL_MANUAL_KEY(s.id)); });
+  analysis.achievementChecks.forEach((a) => { if (a.unlocked) keys.push(ACH_MANUAL_KEY(a.id)); });
+  analysis.penitences.forEach((p) => { if (p.completed) keys.push(PEN_MANUAL_KEY(p.id)); });
+  analysis.questChecks.forEach((q) => {
+    q.steps.forEach((st) => {
+      if (st.done) keys.push(QUEST_STEP_MANUAL_KEY(q.id, st.id));
+    });
+  });
+  for (let i = 1; i <= analysis.counts.lifeUpgrades; i += 1) keys.push(UPG_MANUAL_KEY('life', i));
+  for (let i = 1; i <= analysis.counts.fervourUpgrades; i += 1) keys.push(UPG_MANUAL_KEY('fervour', i));
+  for (let i = 1; i <= analysis.counts.meaCulpaLevel; i += 1) keys.push(UPG_MANUAL_KEY('meaculpa', i));
+  for (let i = 1; i <= analysis.counts.beadSlotsBonus; i += 1) keys.push(UPG_MANUAL_KEY('knot', i));
+  for (let i = 1; i <= analysis.counts.flaskUpgrades; i += 1) keys.push(UPG_MANUAL_KEY('flask', i));
+
+  return [...new Set(keys)];
+}
+
+export function computeManualAnalysis(manualKeysArray = []) {
+  const keySet = new Set(manualKeysArray || []);
+  const countPrefix = (stat, maxVal) => {
+    let count = 0;
+    for (let i = 1; i <= maxVal; i += 1) {
+      if (keySet.has(UPG_MANUAL_KEY(stat, i))) count += 1;
+    }
+    return count;
+  };
+  const lifeUpgrades = countPrefix('life', 6);
+  const fervourUpgrades = countPrefix('fervour', 6);
+  const meaCulpaLevel = countPrefix('meaculpa', 7);
+  const beadSlotsBonus = countPrefix('knot', 6);
+  const flaskUpgrades = countPrefix('flask', 5);
+  const upgradesPct = (lifeUpgrades + fervourUpgrades + meaCulpaLevel) * 0.5;
+
+  const ownedItems = new Set();
+  [BEADS_LIST, PRAYERS_LIST, RELICS_LIST, BONES_LIST, HEARTS_LIST].forEach((list) => {
+    list.forEach((item) => {
+      if (keySet.has(ITEM_MANUAL_KEY(item.id))) {
+        ownedItems.add(item.id);
+        (item.aliasIds || []).forEach((aid) => ownedItems.add(aid));
+      }
+    });
+  });
+
+  const boneDeliverySet = new Set();
+  BONES_LIST.forEach((b) => {
+    if (keySet.has(BONE_CLAIMED_MANUAL_KEY(b.id))) boneDeliverySet.add(b.id);
+  });
+
+  const questItemStates = {};
+  Object.keys(GAME_DATA.itemsById).forEach((id) => {
+    if (!id.startsWith('QI')) return;
+    questItemStates[id] = keySet.has(QUEST_ITEM_MANUAL_KEY(id)) ? 'held' : 'missing';
+  });
+
+  const flagChecks = GAME_DATA.auditFlags.map((f) => ({
+    ...f,
+    done: keySet.has(FLAG_MANUAL_KEY(f.id)),
+  }));
+  const tpChecks = GAME_DATA.teleporters.map((t) => ({
+    ...t,
+    done: Boolean(t.activeAtStart) || keySet.has(TP_MANUAL_KEY(t.id)),
+  }));
+  const cherubChecks = GAME_DATA.cherubs.map((ch) => ({
+    ...ch,
+    rescued: keySet.has(CHERUB_MANUAL_KEY(ch.id)),
+  }));
+  const skillChecks = GAME_DATA.skills.map((sk) => ({
+    ...sk,
+    unlocked: keySet.has(SKILL_MANUAL_KEY(sk.id)),
+  }));
+  const achievementChecks = GAME_DATA.achievements.map((a) => ({
+    ...a,
+    unlocked: keySet.has(ACH_MANUAL_KEY(a.id)),
+    progress: keySet.has(ACH_MANUAL_KEY(a.id)) ? 100 : 0,
+  }));
+
+  const penitenceNames = {
+    'Framework.Penitences.PenitencePE01': 'Penitence of the Bleeding Heart',
+    'Framework.Penitences.PenitencePE02': 'Penitence of Unwavering Faith',
+    'Framework.Penitences.PenitencePE03': 'Penitence of True Guilt',
+  };
+  const penitences = Object.entries(penitenceNames).map(([id, name]) => ({
+    id,
+    name,
+    completed: keySet.has(PEN_MANUAL_KEY(id)),
+    abandoned: false,
+  }));
+
+  const questChecks = NPC_QUESTLINES.map((q) => {
+    const steps = q.steps.map((st) => ({
+      ...st,
+      done: keySet.has(QUEST_STEP_MANUAL_KEY(q.id, st.id)),
+    }));
+    const doneCount = steps.filter((s) => s.done).length;
+    const status = doneCount === steps.length ? 'completed' : doneCount > 0 ? 'in-progress' : 'not-started';
+    return { ...q, steps, doneCount, totalCount: steps.length, locked: false, status };
+  });
+
+  const almsMilestones = ALMS_TIERS.map((tier) => ({ ...tier, unlocked: false }));
+
+  const countBasePct = (ids) => ids.filter((id) => ownedItems.has(id)).length;
+  const basePctBeads = countBasePct(GAME_DATA.basePctItemIds.beads);
+  const basePctPrayers = countBasePct(GAME_DATA.basePctItemIds.prayers);
+  const basePctRelics = countBasePct(GAME_DATA.basePctItemIds.relics);
+  const basePctSwords = countBasePct(GAME_DATA.basePctItemIds.swords);
+  const bonesOwned = BONES_LIST.filter((b) => ownedItems.has(b.id)).length;
+  const baseEquipPct = (basePctBeads + basePctPrayers + basePctRelics + basePctSwords) * 0.25;
+  const bonesPct = bonesOwned * 0.25;
+  const baseFlagPct = flagChecks.filter((f) => f.done && f.category !== 'Amanecida (NG+)').reduce((a, b) => a + b.pct, 0);
+  const amanecidaPct = flagChecks.filter((f) => f.done && f.category === 'Amanecida (NG+)').reduce((a, b) => a + b.pct, 0);
+  const teleportsPct = tpChecks.filter((t) => t.done).reduce((a, b) => a + b.pct, 0);
+  const penitencesPct = penitences.filter((p) => p.completed).length * 12.5;
+  const computedBasePct = upgradesPct + bonesPct + baseEquipPct + baseFlagPct + teleportsPct;
+  const computedTotalPct = computedBasePct + amanecidaPct + penitencesPct;
+
+  const missingFor100 = [];
+  flagChecks.filter((f) => !f.done && f.category !== 'Amanecida (NG+)').forEach((f) => {
+    missingFor100.push({ id: f.id, label: `${f.category}: ${f.label}`, missingPct: f.pct });
+  });
+  tpChecks.filter((t) => !t.done && t.pct > 0).forEach((t) => {
+    missingFor100.push({ id: t.id, label: `Teleport Shrine: ${t.name}`, missingPct: t.pct });
+  });
+  if (lifeUpgrades < 6) missingFor100.push({ label: `Life Upgrades (${lifeUpgrades}/6)`, missingPct: (6 - lifeUpgrades) * 0.5 });
+  if (fervourUpgrades < 6) missingFor100.push({ label: `Fervour Upgrades (${fervourUpgrades}/6)`, missingPct: (6 - fervourUpgrades) * 0.5 });
+  if (meaCulpaLevel < 7) missingFor100.push({ label: `Mea Culpa Level (${meaCulpaLevel}/7)`, missingPct: (7 - meaCulpaLevel) * 0.5 });
+  if (bonesOwned < 44) missingFor100.push({ label: `Ossuary Bones (${bonesOwned}/44)`, missingPct: (44 - bonesOwned) * 0.25 });
+  const missingEquip = 59 - (basePctBeads + basePctPrayers + basePctRelics + basePctSwords);
+  if (missingEquip > 0) missingFor100.push({ label: `Base Relics/Prayers/Beads/Hearts (${59 - missingEquip}/59)`, missingPct: missingEquip * 0.25 });
+
+  return {
+    isManualEstimate: true,
+    meta: {
+      percent: Number(computedTotalPct.toFixed(2)),
+      computedBasePct: Number(computedBasePct.toFixed(2)),
+      computedTotalPct: Number(computedTotalPct.toFixed(2)),
+      playtime: 'Manual Tracking',
+      isNewGamePlus: amanecidaPct > 0 || penitencesPct > 0,
+      ngPlusCycles: amanecidaPct > 0 || penitencesPct > 0 ? 1 : 0,
+      currentZone: 'Cvstodia',
+      purgeTears: 0,
+      churchTears: 0,
+      activePenitence: 'Manual Mode',
+    },
+    equipped: { heart: null, prayer: null, beads: [], relics: [], maxBeadSlots: 2 + beadSlotsBonus },
+    counts: {
+      revealedTotal: 0,
+      revealedBase: 0,
+      totalBaseCells: GAME_DATA.mapCompletion.baseNonIgnoredCount,
+      revealedNg: 0,
+      totalNgCells: GAME_DATA.mapCompletion.ngPlusCount,
+      beadsOwned: BEADS_LIST.filter((b) => ownedItems.has(b.id)).length,
+      prayersOwned: PRAYERS_LIST.filter((p) => ownedItems.has(p.id)).length,
+      relicsOwned: RELICS_LIST.filter((r) => ownedItems.has(r.id)).length,
+      bonesOwned,
+      bonesClaimed: boneDeliverySet.size,
+      heartsOwned: HEARTS_LIST.filter((h) => ownedItems.has(h.id)).length,
+      questsOwned: Object.values(questItemStates).filter((s) => s !== 'missing').length,
+      cherubsRescued: cherubChecks.filter((c) => c.rescued).length,
+      cherubsTotal: cherubChecks.length,
+      skillsUnlocked: skillChecks.filter((s) => s.unlocked).length,
+      skillsTotal: skillChecks.length,
+      achievementsUnlocked: achievementChecks.filter((a) => a.unlocked).length,
+      achievementsTotal: achievementChecks.length,
+      lifeUpgrades,
+      fervourUpgrades,
+      meaCulpaLevel,
+      beadSlotsBonus,
+      flaskUpgrades,
+    },
+    breakdown: {
+      baseMapPct: 0,
+      ngMapPct: 0,
+      bonesPct,
+      baseEquipPct,
+      upgradesPct,
+      baseFlagPct,
+      amanecidaPct,
+      teleportsPct,
+      penitencesPct,
+    },
+    flagChecks,
+    tpChecks,
+    penitences,
+    cherubChecks,
+    skillChecks,
+    achievementChecks,
+    questChecks,
+    almsMilestones,
+    boneDeliverySet,
+    questItemStates,
+    missingFor100,
+    ownedItemsSet: ownedItems,
   };
 }
 
@@ -881,5 +1206,36 @@ export function buildProgressionHints(saveData) {
     hints,
     percent: pct,
     isNewGamePlus: isNG,
+  };
+}
+
+export function getManualStatusSets(manualKeys = []) {
+  const summary = computeManualAnalysis(manualKeys);
+  const ownedItems = summary.ownedItemsSet;
+  const trueFlags = new Set();
+  const activeTeleports = new Set();
+  summary.flagChecks.forEach((f) => {
+    if (f.done) {
+      trueFlags.add(f.id);
+      if (f.id.endsWith('_ARENACOMPLETED')) {
+        trueFlags.add(f.id.replace('_ARENACOMPLETED', ''));
+      }
+    }
+  });
+  summary.cherubChecks.forEach((c) => {
+    if (c.rescued) trueFlags.add(c.id);
+  });
+  summary.tpChecks.forEach((t) => {
+    if (t.done) activeTeleports.add(t.id);
+  });
+  return {
+    statusSets: {
+      ownedItems,
+      revealedCoords: new Set(),
+      trueFlags,
+      activeTeleports,
+      unlockedSkills: new Set(),
+    },
+    summary,
   };
 }

@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { ITEM_MANUAL_KEY } from '../data/worldCatalog';
 
 const emptySubscribe = () => () => {};
 export const useIsClient = () => useSyncExternalStore(emptySubscribe, () => true, () => false);
 
-const safeSessionStorage = {
+const safeStorage = (kind) => ({
   getItem: (name) => {
     if (typeof window === 'undefined') return null;
     try {
-      return window.sessionStorage.getItem(name);
+      return window[kind].getItem(name);
     } catch {
       return null;
     }
@@ -17,20 +18,23 @@ const safeSessionStorage = {
   setItem: (name, value) => {
     if (typeof window === 'undefined') return;
     try {
-      window.sessionStorage.setItem(name, value);
+      window[kind].setItem(name, value);
     } catch {
-      // Gracefully fall back to in-memory only if quota is exceeded
+      // Gracefully fall back to in-memory if quota is exceeded
     }
   },
   removeItem: (name) => {
     if (typeof window === 'undefined') return;
     try {
-      window.sessionStorage.removeItem(name);
+      window[kind].removeItem(name);
     } catch {
       // Ignore storage errors
     }
   },
-};
+});
+
+const safeSessionStorage = safeStorage('sessionStorage');
+const safeLocalStorage = safeStorage('localStorage');
 
 export const useSaveStore = create(
   persist(
@@ -87,6 +91,106 @@ export const useSaveStore = create(
         fileName: state.fileName,
         isLoaded: state.isLoaded,
         spoilerMode: state.spoilerMode,
+      }),
+    }
+  )
+);
+
+const LEGACY_KEYS = [
+  'blasphemous_beads',
+  'blasphemous_prayers',
+  'blasphemous_relics',
+  'blasphemous_bones',
+  'blasphemous_hearts',
+];
+
+export const useManualStore = create(
+  persist(
+    (set, get) => ({
+      manualMode: false,
+      manualKeys: [],
+      activeStages: [],
+      showOnlyMissing: false,
+
+      setManualMode: (v) => set({ manualMode: Boolean(v) }),
+      toggleManualMode: () => set((s) => ({ manualMode: !s.manualMode })),
+
+      toggleManualKey: (key) =>
+        set((s) => {
+          const exists = s.manualKeys.includes(key);
+          return {
+            manualKeys: exists
+              ? s.manualKeys.filter((k) => k !== key)
+              : [...s.manualKeys, key],
+          };
+        }),
+
+      setStatUpgradeCount: (stat, count) =>
+        set((s) => {
+          const prefix = `upg:${stat}:`;
+          const filtered = s.manualKeys.filter((k) => !k.startsWith(prefix));
+          const added = [];
+          for (let i = 1; i <= count; i += 1) {
+            added.push(`${prefix}${i}`);
+          }
+          return { manualKeys: [...filtered, ...added] };
+        }),
+
+      importKeysToManual: (keys) =>
+        set({
+          manualMode: true,
+          manualKeys: Array.from(new Set(keys)),
+        }),
+
+      clearManualKeys: () => {
+        if (typeof window !== 'undefined') {
+          LEGACY_KEYS.forEach((lk) => safeLocalStorage.removeItem(lk));
+        }
+        set({ manualKeys: [] });
+      },
+
+      toggleStage: (stageId) =>
+        set((s) => ({
+          activeStages: s.activeStages.includes(stageId)
+            ? s.activeStages.filter((id) => id !== stageId)
+            : [...s.activeStages, stageId],
+        })),
+      clearStages: () => set({ activeStages: [] }),
+      setShowOnlyMissing: (v) => set({ showOnlyMissing: Boolean(v) }),
+      toggleShowOnlyMissing: () => set((s) => ({ showOnlyMissing: !s.showOnlyMissing })),
+
+      migrateLegacyItems: (items = [], storageKey) => {
+        if (typeof window === 'undefined' || !storageKey) return;
+        const raw = safeLocalStorage.getItem(storageKey);
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          const current = new Set(get().manualKeys);
+          let changed = false;
+          items.forEach((item) => {
+            if (parsed?.[item.name] && item.id) {
+              const mk = ITEM_MANUAL_KEY(item.id);
+              if (!current.has(mk)) {
+                current.add(mk);
+                changed = true;
+              }
+            }
+          });
+          if (changed) set({ manualKeys: Array.from(current) });
+          safeLocalStorage.removeItem(storageKey);
+        } catch {
+          // Ignore malformed legacy storage
+        }
+      },
+    }),
+    {
+      name: 'blasphemous_manual_v1',
+      storage: createJSONStorage(() => safeLocalStorage),
+      partialize: (state) => ({
+        manualMode: state.manualMode,
+        manualKeys: state.manualKeys,
+        activeStages: state.activeStages,
+        showOnlyMissing: state.showOnlyMissing,
       }),
     }
   )

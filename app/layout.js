@@ -1,9 +1,39 @@
-import Navbar from "./components/Navbar";
-import "./globals.css";
+import Navbar from './components/Navbar';
+import { getSiteUrl } from './lib/siteConfig';
+import './globals.css';
+
+const siteUrl = getSiteUrl();
 
 export const metadata = {
-  title: "Cvstodia Archives — Blasphemous Save Analyzer & Atlas",
-  description: "Save progress analyzer, progression hints, and game-accurate world atlas for Blasphemous",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'Cvstodia Archives — Blasphemous Save Analyzer & 150% Atlas',
+    template: '%s | Cvstodia Archives',
+  },
+  description:
+    'Client-side Blasphemous save file analyzer, 100% / 150% True Torment tracker, stage progression hints, 993-tile world atlas, and collectible guides.',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    title: 'Cvstodia Archives — Blasphemous Save Analyzer & 150% Atlas',
+    description:
+      'Analyze Blasphemous .save files locally, track NPC quests, 38 Cherubs, bosses, collectibles, and explore every map tile.',
+    url: siteUrl,
+    siteName: 'Cvstodia Archives',
+    locale: 'en_US',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Cvstodia Archives — Blasphemous Save Analyzer & 150% Atlas',
+    description:
+      'Upload your Blasphemous .save file or track manually for 100% / 150% True Torment completion.',
+  },
 };
 
 export default function RootLayout({ children }) {

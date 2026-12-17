@@ -3,15 +3,18 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useSaveStore, useIsClient } from '../store/saveStore';
-import { Eye, EyeOff, Upload, Menu, X } from 'lucide-react';
+import { useSaveStore, useManualStore, useIsClient } from '../store/saveStore';
+import { Eye, EyeOff, Upload, Menu, X, CheckSquare } from 'lucide-react';
 
 export default function Navbar() {
   const pathname = usePathname();
   const isClient = useIsClient();
   const { isLoaded, spoilerMode, toggleSpoilerMode } = useSaveStore();
+  const { manualMode, toggleManualMode } = useManualStore();
   const [menuOpen, setMenuOpen] = useState(false);
+
   const activeSave = isClient && isLoaded;
+  const activeManual = isClient && manualMode;
 
   const navItems = [
     { name: 'Hub', path: '/' },
@@ -22,7 +25,11 @@ export default function Navbar() {
     { name: 'Relics', path: '/relics' },
     { name: 'Bones', path: '/bones' },
     { name: 'Hearts', path: '/hearts' },
+    { name: 'Guides', path: '/guides' },
   ];
+
+  const isNavActive = (path) =>
+    path === '/guides' ? pathname.startsWith('/guides') : pathname === path;
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -37,7 +44,7 @@ export default function Navbar() {
           <Link
             key={item.path}
             href={item.path}
-            className={`nav-link ${pathname === item.path ? 'active' : ''}`}
+            className={`nav-link ${isNavActive(item.path) ? 'active' : ''}`}
           >
             {item.name}
           </Link>
@@ -45,6 +52,18 @@ export default function Navbar() {
       </div>
 
       <div className="nav-actions">
+        {activeManual && (
+          <button
+            type="button"
+            onClick={toggleManualMode}
+            className="mode-pill unlocked nav-manual-pill"
+            title="Manual Tracking is ON. Click to turn off or manage."
+          >
+            <CheckSquare size={13} />
+            <span className="mode-pill-label">Manual</span>
+          </button>
+        )}
+
         <div className="nav-mode-wrap">
           {activeSave ? (
             <button
@@ -89,7 +108,7 @@ export default function Navbar() {
                 key={item.path}
                 href={item.path}
                 onClick={closeMenu}
-                className={`nav-mobile-link ${pathname === item.path ? 'active' : ''}`}
+                className={`nav-mobile-link ${isNavActive(item.path) ? 'active' : ''}`}
               >
                 {item.name}
               </Link>

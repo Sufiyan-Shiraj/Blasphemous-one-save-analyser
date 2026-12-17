@@ -3,8 +3,8 @@
 import { useMemo } from 'react';
 import Tile from './Tile';
 import { useMapStore } from '../../store/mapStore';
-import { useSaveStore, useIsClient } from '../../store/saveStore';
-import { getSaveStatusSets, isContentCompleted, analyzeSaveProgress } from '../../lib/saveAnalyzer';
+import { useSaveStore, useManualStore, useIsClient } from '../../store/saveStore';
+import { getSaveStatusSets, isContentCompleted, analyzeSaveProgress, getManualStatusSets } from '../../lib/saveAnalyzer';
 
 export default function MapGrid({ width, height }) {
   const flatTiles = useMapStore((state) => state.flatTiles);
@@ -18,10 +18,23 @@ export default function MapGrid({ width, height }) {
   const rawSaveData = useSaveStore((state) => state.saveData);
   const saveData = isClient ? rawSaveData : null;
   const spoilerMode = useSaveStore((state) => state.spoilerMode);
-  const isHiddenMode = Boolean(saveData && spoilerMode === 'hidden');
+  const manualMode = useManualStore((state) => state.manualMode);
+  const manualKeys = useManualStore((state) => state.manualKeys);
+  const useManual = isClient && manualMode;
+  const isHiddenMode = Boolean(saveData && !useManual && spoilerMode === 'hidden');
 
-  const statusSets = useMemo(() => getSaveStatusSets(saveData), [saveData]);
-  const saveSummary = useMemo(() => (saveData ? analyzeSaveProgress(saveData) : null), [saveData]);
+  const manualDerived = useMemo(
+    () => (useManual ? getManualStatusSets(manualKeys) : null),
+    [useManual, manualKeys]
+  );
+  const statusSets = useMemo(
+    () => (useManual ? manualDerived.statusSets : getSaveStatusSets(saveData)),
+    [useManual, manualDerived, saveData]
+  );
+  const saveSummary = useMemo(
+    () => (useManual ? manualDerived.summary : saveData ? analyzeSaveProgress(saveData) : null),
+    [useManual, manualDerived, saveData]
+  );
 
   const tilesList = Object.values(flatTiles);
 

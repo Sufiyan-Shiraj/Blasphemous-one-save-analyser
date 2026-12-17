@@ -3,7 +3,7 @@
 import React, { useRef } from 'react';
 import styles from '../../map/map.module.css';
 import { useMapStore } from '../../store/mapStore';
-import { useSaveStore, useIsClient } from '../../store/saveStore';
+import { useSaveStore, useManualStore, useIsClient } from '../../store/saveStore';
 
 const Tile = React.memo(({
   tile,
@@ -68,10 +68,12 @@ const Tile = React.memo(({
   const isClient = useIsClient();
   const completion = useMapStore((s) => s.completionState[tile.id]);
   const rawSaveLoaded = useSaveStore((s) => s.isLoaded);
+  const manualMode = useManualStore((s) => s.manualMode);
   const isSaveActive = isClient && rawSaveLoaded;
+  const isTrackerActive = isSaveActive || (isClient && manualMode);
   const spoilerMode = useSaveStore((s) => s.spoilerMode);
   const isRevealed = completion?.revealed;
-  const isHiddenMode = isSaveActive && spoilerMode === 'hidden';
+  const isHiddenMode = isSaveActive && !manualMode && spoilerMode === 'hidden';
   const isOpaqueHiddenTile = isHiddenMode && !isRevealed;
 
   if (isNGPlus && !activeFilters.showNGPlus) return null;
@@ -174,7 +176,7 @@ const Tile = React.memo(({
           contentNames ? `\n${contentNames}` : ''
         }`;
 
-  const dotStyle = isSaveActive
+  const dotStyle = isTrackerActive
     ? isBoss
       ? hasPendingContent
         ? { background: '#b82929', boxShadow: '0 0 6px rgba(184, 41, 41, 0.9)', border: '1px solid #f0c975' }

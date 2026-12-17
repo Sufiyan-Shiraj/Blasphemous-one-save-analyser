@@ -6,12 +6,13 @@ import { Plus, Minus, LocateFixed } from 'lucide-react';
 import styles from '../../map/map.module.css';
 import MapGrid from './MapGrid';
 import { useMapStore } from '../../store/mapStore';
-import { useSaveStore, useIsClient } from '../../store/saveStore';
+import { useSaveStore, useManualStore, useIsClient } from '../../store/saveStore';
 
 export default function MapContainer() {
   const { gridSize, hoveredRoom, focusTarget } = useMapStore();
   const isClient = useIsClient();
   const rawIsLoaded = useSaveStore((s) => s.isLoaded);
+  const manualMode = useManualStore((s) => s.manualMode);
   const isLoaded = isClient && rawIsLoaded;
   const spoilerMode = useSaveStore((s) => s.spoilerMode);
   const completionState = useMapStore((s) => s.completionState);
@@ -44,14 +45,17 @@ export default function MapContainer() {
   useEffect(() => {
     if (hasCenteredRef.current) return;
     hasCenteredRef.current = true;
-    const id = requestAnimationFrame(() => frameOverview());
+    const id = requestAnimationFrame(() => {
+      if (useMapStore.getState().focusTarget) return;
+      frameOverview();
+    });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!focusTarget || !transformRef.current || !viewportRef.current) return;
-    const isHidden = isLoaded && spoilerMode === 'hidden';
+    const isHidden = isLoaded && !manualMode && spoilerMode === 'hidden';
     if (isHidden && !completionState[`tile_${focusTarget.x}_${focusTarget.y}`]?.revealed) return;
     const vpW = viewportRef.current.clientWidth || 900;
     const vpH = viewportRef.current.clientHeight || 650;
@@ -61,7 +65,7 @@ export default function MapContainer() {
     const targetX = vpW / 2 - tileCenterX * scale;
     const targetY = vpH / 2 - tileCenterY * scale;
     transformRef.current.setTransform(targetX, targetY, scale, 350);
-  }, [focusTarget, gridSize, isLoaded, spoilerMode, completionState]);
+  }, [focusTarget, gridSize, isLoaded, manualMode, spoilerMode, completionState]);
 
   const safeRoomAttr = hoveredRoom ? hoveredRoom.replace(/"/g, '\\"') : '';
   const hoverStyles = safeRoomAttr ? `
